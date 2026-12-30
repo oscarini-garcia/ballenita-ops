@@ -18,6 +18,8 @@
  *   POST /api/sesion/espera · «¿ya me han dejado entrar?», con el pase y sin Apple
  *   POST /api/sesion/enlace · canjea el pase de un enlace de acceso, para quien no tiene iPhone
  *   GET  /api/sync      · instantánea completa del grupo
+ *   GET  /api/mcp       · si tienes enlace para un asistente, y desde cuándo
+ *   POST /api/mcp       · crea tu enlace (anula el anterior) o lo quita
  *   POST /api/cambios   · aplica la cola del dispositivo y devuelve la instantánea
  *   GET  /api/cuentas   · quién tiene acceso (administradores)
  *   POST /api/cuentas   · enlazar con persona, eliminar, activar, renombrar y generar enlace (administradores)
@@ -44,9 +46,13 @@
  *   POST /api/estados/gracia  · el estado que has escrito, con más gracia (IA)
  *   POST /api/bunga/resumen   · cómo es el bunga, en una o dos frases (IA)
  *   POST /api/bunga/comentario · un comentario para su hilo, a partir de cómo es (IA)
+ *
+ * Fuera de la tabla, porque la dirección lleva la clave dentro: el MCP, en
+ * `mcp/<clave>`, para consultar y apuntar el viaje desde un asistente (§14.83).
  */
 
 import { verificarTokenDeApple } from './apple.js';
+import { contestar, huellaDeClave, nuevaClave } from './mcp.js';
 import { enviarAviso, hayApnsConfigurado } from './apns.js';
 import {
   CLASES_DE_AVISO, ES_CLASE, avisoDeComentario, avisoDeEstado, avisoDeGastoBorrado,
@@ -66,6 +72,7 @@ import {
   hayAdministradorActivo, hayAlgunaCuenta, importarInstantanea, leerInstantanea,
   leerMejorasPendientes, listarCuentas,
   configuracionIAPublica, guardarConfiguracionIA, leerConfiguracionIA,
+  cuentaPorClaveMcp, ponerClaveMcp,
   guardarTokenPush, olvidarTokenPush, promoverCuentaAAdministrador, silenciarDispositivo,
   planesConHoraPendientes, marcarPlanAvisado,
   tokensDeAdministradores, tokensDeCuenta, leerRecadosGuardados, guardarRecados,
@@ -396,6 +403,24 @@ async function recibirCambios(peticion, env) {
   const cuenta = await cuentaAutenticada(peticion, env);
   const { cambios = [] } = await peticion.json();
 
+  const resultados = await aplicarLote(env, cambios);
+
+  await anotarDispositivo(env.DB, {
+    id: peticion.headers.get('X-Dispositivo') || `${cuenta.id}:desconocido`,
+    cuentaId: cuenta.id,
+    plataforma: peticion.headers.get('X-Plataforma') || 'web',
+  });
+
+  const instantanea = await avisarDelLote(env, { cambios, resultados, cuenta });
+
+  return json({ resultados, instantanea, cuenta: cuentaPublica(cuenta) });
+}
+
+/**
+ * La puerta por la que entra todo lo que cambia: la cola de un móvil y lo que
+ * apunta el MCP (§14.83). Un cambio que falla no detiene a los demás.
+ */
+async function aplicarLote(env, cambios) {
   const resultados = [];
   for (const cambio of cambios) {
     try {
@@ -410,13 +435,11 @@ async function recibirCambios(peticion, env) {
       });
     }
   }
+  return resultados;
+}
 
-  await anotarDispositivo(env.DB, {
-    id: peticion.headers.get('X-Dispositivo') || `${cuenta.id}:desconocido`,
-    cuentaId: cuenta.id,
-    plataforma: peticion.headers.get('X-Plataforma') || 'web',
-  });
-
+/** Avisa de lo aplicado y devuelve la instantánea que resulta. */
+async function avisarDelLote(env, { cambios, resultados, cuenta }) {
   const instantanea = await leerInstantanea(env.DB);
   // Los avisos van **después** de haber aplicado todo y con la instantánea ya
   // leída, y no interrumpen la respuesta: lo que se ha guardado ya está
@@ -430,8 +453,59 @@ async function recibirCambios(peticion, env) {
     // mira cuando alguien dice «he cambiado mi estado y no me llega nada».
     console.error('[avisos] no se ha podido avisar de los cambios:', String(error?.message || error));
   }
+  return instantanea;
+}
 
-  return json({ resultados, instantanea, cuenta: cuentaPublica(cuenta) });
+/** Tu enlace para un asistente: verlo, crearlo o quitarlo (§14.83). */
+async function enlaceMcp(peticion, env) {
+  const cuenta = await cuentaAutenticada(peticion, env);
+  if (peticion.method === 'GET') {
+    return json({ activo: Boolean(cuenta.mcpHash), creado: cuenta.mcpCreado ?? null });
+  }
+  const { accion } = await peticion.json();
+  if (accion === 'quitar') {
+    await ponerClaveMcp(env.DB, cuenta.id, null);
+    return json({ activo: false, creado: null });
+  }
+  if (accion !== 'crear') return json({ error: 'acción desconocida' }, 400);
+  if (!cuenta.personId) return json({ error: 'tu cuenta no está enlazada con nadie del grupo' }, 400);
+
+  const clave = nuevaClave();
+  const creado = new Date().toISOString();
+  await ponerClaveMcp(env.DB, cuenta.id, await huellaDeClave(clave), creado);
+  // Es la única vez que sale la clave: en la base queda su huella.
+  return json({ activo: true, creado, url: `${new URL(peticion.url).origin}/mcp/${clave}` });
+}
+
+/**
+ * El MCP. La clave va en la dirección, que es lo único que admite pegar un
+ * conector sin montar OAuth; por eso `wrangler.toml` apaga el registro de
+ * peticiones. Una clave que no vale es un 404 y no un 401: un 401 haría que el
+ * cliente intentara una autorización que aquí no existe.
+ */
+async function mcp(peticion, env, clave) {
+  if (peticion.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+  const cuenta = await cuentaPorClaveMcp(env.DB, await huellaDeClave(clave));
+  if (!cuenta || !cuenta.activa) return json({ error: 'no encontrado' }, 404);
+
+  let mensaje;
+  try {
+    mensaje = await peticion.json();
+  } catch {
+    return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON no válido' } }, 400);
+  }
+  if (Array.isArray(mensaje)) return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'no se admiten lotes' } }, 400);
+
+  const respuesta = await contestar(mensaje, {
+    cuenta,
+    leer: () => leerInstantanea(env.DB),
+    aplicar: async (cambios) => {
+      const resultados = await aplicarLote(env, cambios);
+      await avisarDelLote(env, { cambios, resultados, cuenta });
+      return resultados;
+    },
+  });
+  return respuesta ? json(respuesta) : new Response(null, { status: 202 });
 }
 
 async function cuentas(peticion, env) {
@@ -1411,6 +1485,8 @@ const RUTAS = [
   ['POST', '/api/sesion/enlace', entrarPorEnlace],
   ['GET', '/api/sync', sincronizar],
   ['POST', '/api/cambios', recibirCambios],
+  ['GET', '/api/mcp', enlaceMcp],
+  ['POST', '/api/mcp', enlaceMcp],
   ['GET', '/api/cuentas', cuentas],
   ['POST', '/api/cuentas', cuentas],
   ['POST', '/api/cuenta/baja', darDeBaja],
@@ -1489,6 +1565,16 @@ export default {
     if (peticion.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     const url = new URL(peticion.url);
+    const clave = url.pathname.match(/^\/mcp\/([A-Za-z0-9_-]+)$/)?.[1];
+    if (clave) {
+      try {
+        return await mcp(peticion, env, clave);
+      } catch (error) {
+        console.error('[mcp]', String(error?.message || error));
+        return json({ error: 'ha fallado el servidor' }, 500);
+      }
+    }
+
     const ruta = RUTAS.find(([metodo, camino]) => metodo === peticion.method && camino === url.pathname);
     if (!ruta) return json({ error: 'no encontrado' }, 404, cors);
 

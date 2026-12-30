@@ -16,6 +16,17 @@
  */
 export const NOTAS = [
   {
+    version: '0.77.0',
+    fecha: '2026-12-30',
+    titulo: 'Pregúntale al asistente por el viaje',
+    lineas: [
+      'En tu perfil, «Crear mi enlace»: pégalo como conector en Claude y pregúntale cuánto debe tu familia, qué se cena o qué falta por comprar.',
+      'También apunta: gastos, pagos entre familias, tu voto, ideas y la compra. El dinero, solo si eres adulto.',
+      'El enlace es personal: quien lo tenga actúa como tú. Se enseña una sola vez y se puede quitar.',
+      'Antes de usarlo, quien administra tiene que poner la base al día en Ajustes → La app.',
+    ],
+  },
+  {
     version: '0.76.0',
     fecha: '2026-08-22',
     titulo: 'Cada gasto dice lo que te toca a ti',

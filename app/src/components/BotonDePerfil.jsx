@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { personsOf, ponerEstado, updatePerson } from '../db.js'
 import { useIdentidad } from '../lib/identidad.js'
 import { useBloqueoDeScroll } from '../lib/scrollLock.js'
+import EnlaceMcp from './EnlaceMcp.jsx'
 import { comprimirFoto, guardarFoto, leerFoto } from '../lib/avatares.js'
 import { TOPE_EMOJIS, contarEmojis, cortarEmojis } from '../lib/emojis.js'
 import { tap } from '../lib/native.js'
@@ -218,6 +219,8 @@ function PerfilModal({ eventId, personas, onCerrar }) {
 
             <button className="btn block" onClick={guardar}>Guardar mi perfil</button>
             {guardado && <div className="pill owed" style={{ display: 'inline-block' }} role="status">✓ Guardado</div>}
+
+            <EnlaceMcp />
           </>
         )}
 

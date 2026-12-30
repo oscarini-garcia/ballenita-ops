@@ -73,3 +73,8 @@ crons = ["*/5 * * * *"]
 
 [observability]
 enabled = true
+
+# Sin registro de peticiones: el enlace del MCP lleva su clave en la dirección
+# (SPECS §14.83) y ese registro la apuntaría. Los `console.error` siguen saliendo.
+[observability.logs]
+invocation_logs = false

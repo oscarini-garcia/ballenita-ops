@@ -155,6 +155,11 @@ export const enviarCambios = (cambios) =>
 /** Cuentas del grupo (solo para administradores). */
 export const listarCuentas = () => peticion('/api/cuentas')
 
+/** Tu enlace para un asistente (§14.83): verlo, y `crear` o `quitar`. */
+export const leerEnlaceMcp = () => peticion('/api/mcp')
+export const gestionarEnlaceMcp = (accion) =>
+  peticion('/api/mcp', { method: 'POST', body: JSON.stringify({ accion }) })
+
 export const gestionarCuenta = (cuerpo) =>
   peticion('/api/cuentas', { method: 'POST', body: JSON.stringify(cuerpo) })
 

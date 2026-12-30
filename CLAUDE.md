@@ -455,6 +455,11 @@ componente (`*.test.jsx`). Entorno: Vitest + jsdom + Testing Library + `fake-ind
   **traza** (`<pre class="traza">`, `bien`/`mal`) y no en prosa. En **Actualizar** el progreso
   se pinta en su sitio, como en Sincronización: el modal tapaba lo que se venía a mirar y
   borraba lo que había contado al cerrarse.
+- **Hay un MCP, y la clave es de cada persona** (SPECS §14.83, `api/src/mcp.js`): enlace
+  `/mcp/<clave>` que se crea en el perfil; consulta todo y apunta gastos, pagos, votos, ideas y
+  compra. **No rehace reglas**: importa `app/src/lib` (reparto, `puedeOrganizar`, `apunteDe`) y
+  escribe por la misma puerta que un móvil. Sin borrados ni cenas. En la base va la huella, no
+  la clave, y el registro de peticiones del Worker está apagado porque la clave va en la URL.
 - **La web sincroniza solo con sesión, y a la web se entra por enlace** (SPECS §14.61,
   `auth/enlace.js`): la puerta la firma Apple y esa hoja vive en la cáscara nativa, así que
   quien no tiene iPhone no tenía por dónde entrar. `hayApi()` decía la regla por donde

@@ -4518,6 +4518,25 @@ encendida no hacía nada.
 
 ## 15. Registro de decisiones
 
+### 14.83 El MCP: el viaje desde un asistente
+
+Cada persona puede crear **su enlace** (perfil → «Tu asistente») y pegarlo como conector en
+Claude u otro cliente de MCP. `api/src/mcp.js`, sin dependencias ni estado.
+
+- **Consultas:** viaje y gente, saldos y quién paga a quién, gastos, agenda, planes e ideas,
+  compra.
+- **Apuntes:** gasto (reparto por pesos, en la moneda del viaje), pago entre familias, voto,
+  idea, línea de la compra y marcarla. **No hay borrados, ni correcciones, ni cenas**: las
+  cenas recalculan la compra en el móvil y no se duplica ese cálculo en el servidor.
+- **Las reglas son las de la app:** saldos, `puedeOrganizar` y la frase del recap se importan
+  de `app/src/lib`. Lo escrito entra por `aplicarCambio`, avisa y deja renglón. El MCP
+  comprueba la edad en el servidor; `POST /api/cambios` sigue sin hacerlo.
+- **Se apunta solo en el viaje de la persona enlazada**; los demás se pueden mirar.
+- **La clave va en la dirección** (`/mcp/bm_…`), sin OAuth. En D1 queda su SHA-256
+  (`cuenta.mcpHash`, migración `0024`), se enseña una sola vez, crear otra anula la anterior
+  y una cuenta desactivada o dada de baja deja de entrar. **No caduca.** Se apaga el registro
+  de peticiones del Worker (`invocation_logs = false`) para que la clave no quede escrita.
+
 ### 14.82 En la lista de gastos, lo que te toca a ti
 
 Decidido en `docs/diseño/gasto-lo-tuyo.html` · **A1 · B1 · C1**. La cifra ya
