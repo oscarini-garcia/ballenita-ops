@@ -9,10 +9,10 @@ Cada hecho declarado dos veces coincide con su gemelo.
 
 ## Las dos piezas
 
-- **`app/`** v0.76.0 — PWA para gestionar los eventos del grupo de amigos — gastos estilo Splitwise entre familias, offline-first. 🐳
-  1233 pruebas en 120 ficheros · `npm test` → `vitest run`
+- **`app/`** v0.77.0 — PWA para gestionar los eventos del grupo de amigos — gastos estilo Splitwise entre familias, offline-first. 🐳
+  1236 pruebas en 121 ficheros · `npm test` → `vitest run`
 - **`api/`** v1.0.0 — API de Ballena Ops sobre Cloudflare Workers y D1 🐳
-  272 pruebas en 25 ficheros · `npm test` → `node --test 'test/*.test.js'`
+  281 pruebas en 26 ficheros · `npm test` → `node --test 'test/*.test.js'`
 
 ## Rutas que sirve el Worker
 
@@ -27,6 +27,8 @@ De la tabla `RUTAS` de `api/src/index.js`; la descripción, de la lista de su ca
 | `POST` | `/api/sesion/enlace` | — | canjea el pase de un enlace de acceso, para quien no tiene iPhone |
 | `GET` | `/api/sync` | sesión | instantánea completa del grupo |
 | `POST` | `/api/cambios` | sesión | aplica la cola del dispositivo y devuelve la instantánea |
+| `GET` | `/api/mcp` | sesión | si tienes enlace para un asistente, y desde cuándo |
+| `POST` | `/api/mcp` | sesión | crea tu enlace (anula el anterior) o lo quita |
 | `GET` | `/api/cuentas` | sesión | quién tiene acceso (administradores) |
 | `POST` | `/api/cuentas` | sesión | enlazar con persona, eliminar, activar, renombrar y generar enlace (administradores) |
 | `POST` | `/api/cuenta/baja` | sesión | eliminar la cuenta propia (directriz 5.1.1(v) de Apple) |
@@ -125,6 +127,7 @@ Primera frase de la cabecera de cada módulo.
 - `Comentarios.jsx` — El hilo de cualquier cosa, enchufable donde haga falta (SPECS §14.55).
 - `Confirmar.jsx` — La pregunta antes de borrar, en su sitio y diciendo qué se lleva.
 - `Deslizable.jsx` — Una fila que se desliza a la izquierda para descubrir sus verbos.
+- `EnlaceMcp.jsx` — Tu enlace para un asistente (SPECS §14.83): se pega como conector en Claude u otro cliente de MCP y desde ahí se consulta y se apunta el viaje.
 - `Fab.jsx` — El botón de crear, con la palabra puesta.
 - `Hoja.jsx` — Una hoja que sube desde el borde de abajo (`docs/diseño/gente-editar.html · F2`).
 - `HojaDeEstado.jsx` — Tu estado, en una capa centrada (`docs/diseño/estado.html` · M2 · I1 · I3).
@@ -250,6 +253,7 @@ Primera frase de la cabecera de cada módulo.
 - `ia.js` — Los dos servicios de la pantalla de IA: **qué modelos hay** y **si la clave vale**.
 - `idea.js` — El encargo del botón «Mejorarla» del editor de una idea (SPECS §14.24).
 - `index.js` — API de Ballena Ops sobre Cloudflare Workers y D1. 🐳
+- `mcp.js` — El MCP de Ballena Ops: el viaje, preguntado y apuntado desde un asistente (SPECS §14.83).
 - `migraciones.js` — Generado por `herramientas/generar-migraciones.mjs` — no editar a mano.
 - `migrador.js` — Poner la base al día desde el propio Worker (SPECS §14.23).
 - `recados.js` — Una tanda de recados para el viaje: un emoji y una frase corta, con gracia.
@@ -290,7 +294,7 @@ Leído de las citas que los comentarios del código hacen a `docs/SPECS.md`.
 
 - **§3** Gastos — "Modo Splitwise" 💸 → `reparto.js`
 - **§3.2** Cómo se divide el gasto → `reparto.js`
-- **§3.3** Splits predefinidos por familia (el requisito clave) ⭐ → `BalancesScreen.jsx`, `reparto-vista.js`, `reparto.js`
+- **§3.3** Splits predefinidos por familia (el requisito clave) ⭐ → `BalancesScreen.jsx`, `mcp.js`, `reparto-vista.js`, `reparto.js`
 - **§3.4** Saldos y liquidación → `reparto.js`
 - **§3.6** Multi-moneda (decidido, con letra pequeña) → `money.js`
 - **§4** Planes 🗺️ → `db.js`
@@ -303,7 +307,7 @@ Leído de las citas que los comentarios del código hacen a `docs/SPECS.md`.
 - **§14** Arquitectura técnica (PWA) → `db.js`, `ids.js`
 - **§14.3** ⚠️ Safari iOS — confirmado por counter-ops → `engine.js`
 - **§14.7** ✅ Veredicto de viabilidad — ¿aguanta el modelo de counter-ops? → `reparto.js`
-- **§14.9** ⚠️ Migración a backend propio (Worker + D1) — **sustituye a 14.2, 14.5-bis y 14.5-ter** → `BienvenidaScreen.jsx`, `CuentasSection.jsx`, `EventSettingsScreen.jsx`, `MejorasSection.jsx`, `ProgresoModal.jsx`, `api.js` · +11 más
+- **§14.9** ⚠️ Migración a backend propio (Worker + D1) — **sustituye a 14.2, 14.5-bis y 14.5-ter** → `BienvenidaScreen.jsx`, `CuentasSection.jsx`, `EventSettingsScreen.jsx`, `MejorasSection.jsx`, `ProgresoModal.jsx`, `api.js` · +12 más
 - **§14.10** Cromo de la app: cabecera, barra inferior y modales → `App.jsx`, `ComidasScreen.jsx`, `DiasScreen.jsx`, `EventSettingsScreen.jsx`, `GrupoSection.jsx`, `PlanesScreen.jsx` · +4 más
 - **§14.11** Tipografía: un número y toda la escala → `BalancesScreen.jsx`
 - **§14.13** Los dibujos, y el único color que informa → `StatsScreen.jsx`, `categorias.js`, `personas.js`, `pwa.js`
@@ -372,3 +376,4 @@ Leído de las citas que los comentarios del código hacen a `docs/SPECS.md`.
 - **§14.79** La casa entera de una vez, y lo marca cualquier adulto → `GrupoSection.jsx`, `db.js`, `permisos.js`, `personas.js`
 - **§14.80** Lo que ya pasó baja al final, marcado → `PlanesScreen.jsx`, `planes.js`
 - **§14.82** En la lista de gastos, lo que te toca a ti → `ExpensesScreen.jsx`, `reparto-vista.js`
+- **§14.83** El MCP: el viaje desde un asistente → `EnlaceMcp.jsx`, `api.js`, `index.js`, `mcp.js`, `repositorio.js`

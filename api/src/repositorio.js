@@ -107,6 +107,16 @@ export async function ponerJtiDeEnlace(db, cuentaId, jti, expira = null) {
     .bind(jti, jti ? expira : null, cuentaId).run();
 }
 
+/** El enlace del MCP (§14.83). Se guarda la huella; nulo lo quita. */
+export async function ponerClaveMcp(db, cuentaId, huella, cuando = null) {
+  await db.prepare('UPDATE cuenta SET mcpHash = ?, mcpCreado = ? WHERE id = ?')
+    .bind(huella, huella ? cuando : null, cuentaId).run();
+}
+
+export function cuentaPorClaveMcp(db, huella) {
+  return db.prepare('SELECT * FROM cuenta WHERE mcpHash = ?').bind(huella).first();
+}
+
 export function listarCuentas(db) {
   return filas(
     db,
